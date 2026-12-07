@@ -27,7 +27,9 @@ module.exports = async (req, res) => {
       const since = Number(req.query.since ?? -1);
       const [rawVersion] = await redis([["GET", "grilla:version"]]);
       const version = Number(rawVersion || 0);
-      if (version === since) return res.status(200).json({ ok: true, version, changed: false });
+      // serverTime: la hora del servidor, para que todos los equipos usen el mismo reloj
+      if (version === since)
+        return res.status(200).json({ ok: true, version, changed: false, serverTime: Date.now() });
 
       const [tv, flatTables, open] = await redis([
         ["GET", "grilla:tv"],
@@ -40,7 +42,15 @@ module.exports = async (req, res) => {
       }
       return res
         .status(200)
-        .json({ ok: true, version, changed: true, tv: tv || null, tables, open: open || null });
+        .json({
+          ok: true,
+          version,
+          changed: true,
+          tv: tv || null,
+          tables,
+          open: open || null,
+          serverTime: Date.now(),
+        });
     }
 
     if (req.method === "POST") {
@@ -61,7 +71,9 @@ module.exports = async (req, res) => {
         return res.status(400).json({ ok: false, error: "Operación desconocida" });
       }
       const results = await redis([...commands, ["INCR", "grilla:version"]]);
-      return res.status(200).json({ ok: true, version: results[results.length - 1] });
+      return res
+        .status(200)
+        .json({ ok: true, version: results[results.length - 1], serverTime: Date.now() });
     }
 
     return res.status(405).json({ ok: false });
